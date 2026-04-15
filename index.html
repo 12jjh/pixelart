@@ -2,23 +2,31 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>1픽셀 그림판</title>
+<title>픽셀 그림판 (확대/저장)</title>
+
 <style>
-  body {
+body {
     text-align: center;
     font-family: sans-serif;
-  }
-  canvas {
+}
+canvas {
     border: 1px solid black;
     image-rendering: pixelated;
     cursor: crosshair;
-  }
+}
+button {
+    margin: 5px;
+}
 </style>
 </head>
 <body>
 
-<h2>1픽셀 그림판</h2>
+<h2>픽셀 그림판</h2>
+
 <input type="color" id="colorPicker" value="#000000">
+<button onclick="setDraw()">그리기</button>
+<button onclick="setErase()">지우개</button>
+<button onclick="saveImage()">PNG 저장</button>
 
 <br><br>
 
@@ -29,23 +37,84 @@ const canvas = document.getElementById("canvas");
 const ctx = canvas.getContext("2d");
 const colorPicker = document.getElementById("colorPicker");
 
-// 초기 배경 흰색
+let drawing = false;
+let mode = "draw";
+let scale = 1;
+
+const pixelMap = {};
+
+// 배경
 ctx.fillStyle = "#ffffff";
 ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-canvas.addEventListener("click", function(e) {
+// 모드
+function setDraw() { mode = "draw"; }
+function setErase() { mode = "erase"; }
+
+// 좌표 계산 (확대 대응)
+function getPos(e) {
     const rect = canvas.getBoundingClientRect();
+    return {
+        x: Math.floor((e.clientX - rect.left) / scale),
+        y: Math.floor((e.clientY - rect.top) / scale)
+    };
+}
 
-    // 클릭 좌표 계산
-    const x = Math.floor(e.clientX - rect.left);
-    const y = Math.floor(e.clientY - rect.top);
-
-    // 현재 선택된 색
-    ctx.fillStyle = colorPicker.value;
-
-    // 정확히 1픽셀만 칠하기
+// 픽셀 그리기
+function drawPixel(x, y, color) {
+    ctx.fillStyle = color;
     ctx.fillRect(x, y, 1, 1);
+}
+
+// 메인 로직
+function handleDraw(e) {
+    const {x, y} = getPos(e);
+    const key = x + "_" + y;
+
+    if (mode === "draw") {
+        const color = colorPicker.value;
+        pixelMap[key] = color;
+        drawPixel(x, y, color);
+    } else {
+        delete pixelMap[key];
+        drawPixel(x, y, "#ffffff");
+    }
+}
+
+// 드래그
+canvas.addEventListener("mousedown", () => drawing = true);
+canvas.addEventListener("mouseup", () => drawing = false);
+canvas.addEventListener("mouseleave", () => drawing = false);
+
+canvas.addEventListener("mousemove", (e) => {
+    if (drawing) handleDraw(e);
 });
+
+canvas.addEventListener("click", handleDraw);
+
+// 🔍 확대/축소 (휠)
+canvas.addEventListener("wheel", function(e) {
+    e.preventDefault();
+
+    if (e.deltaY < 0) {
+        scale *= 1.2;
+    } else {
+        scale /= 1.2;
+    }
+
+    scale = Math.max(1, Math.min(scale, 20));
+
+    canvas.style.transform = `scale(${scale})`;
+    canvas.style.transformOrigin = "top left";
+});
+
+// 💾 PNG 저장
+function saveImage() {
+    const link = document.createElement("a");
+    link.download = "pixel-art.png";
+    link.href = canvas.toDataURL();
+    link.click();
+}
 </script>
 
 </body>
