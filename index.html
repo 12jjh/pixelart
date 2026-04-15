@@ -2,61 +2,118 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>픽셀 그림판 (확대/저장)</title>
+<title>프로 픽셀 그림판</title>
 
 <style>
 body {
     text-align: center;
     font-family: sans-serif;
 }
+
+#toolbar {
+    margin-bottom: 10px;
+}
+
 canvas {
     border: 1px solid black;
     image-rendering: pixelated;
     cursor: crosshair;
 }
-button {
-    margin: 5px;
+
+/* 색상 UI */
+.color-box {
+    width: 20px;
+    height: 20px;
+    display: inline-block;
+    cursor: pointer;
+    border: 1px solid #000;
+}
+
+#currentColor {
+    display: inline-block;
+    width: 30px;
+    height: 30px;
+    border: 2px solid black;
+    vertical-align: middle;
 }
 </style>
 </head>
 <body>
 
-<h2>픽셀 그림판</h2>
+<h2>프로 픽셀 그림판</h2>
 
-<input type="color" id="colorPicker" value="#000000">
-<button onclick="setDraw()">그리기</button>
-<button onclick="setErase()">지우개</button>
-<button onclick="saveImage()">PNG 저장</button>
+<div id="toolbar">
+    <button onclick="setDraw()">그리기</button>
+    <button onclick="setErase()">지우개</button>
 
-<br><br>
+    🧽 크기:
+    <button onclick="setEraseSize(1)">1</button>
+    <button onclick="setEraseSize(10)">10</button>
+    <button onclick="setEraseSize(100)">100</button>
 
-<canvas id="canvas" width="1000" height="800"></canvas>
+    💾 <button onclick="saveImage()">PNG 저장</button>
+
+    <br><br>
+
+    🎨 색상:
+    <div id="currentColor"></div>
+    <br>
+
+    <!-- 기본 팔레트 -->
+    <div id="palette">
+        <div class="color-box" style="background:#000000" onclick="setColor('#000000')"></div>
+        <div class="color-box" style="background:#ff0000" onclick="setColor('#ff0000')"></div>
+        <div class="color-box" style="background:#00ff00" onclick="setColor('#00ff00')"></div>
+        <div class="color-box" style="background:#0000ff" onclick="setColor('#0000ff')"></div>
+        <div class="color-box" style="background:#ffff00" onclick="setColor('#ffff00')"></div>
+        <div class="color-box" style="background:#ff00ff" onclick="setColor('#ff00ff')"></div>
+        <div class="color-box" style="background:#00ffff" onclick="setColor('#00ffff')"></div>
+        <div class="color-box" style="background:#ffffff" onclick="setColor('#ffffff')"></div>
+    </div>
+
+    <br>
+    직접 선택: <input type="color" onchange="setColor(this.value)">
+</div>
+
+<canvas id="canvas" width="800" height="800"></canvas>
 
 <script>
 const canvas = document.getElementById("canvas");
 const ctx = canvas.getContext("2d");
-const colorPicker = document.getElementById("colorPicker");
 
 let drawing = false;
 let mode = "draw";
 let scale = 1;
+let offsetX = 0;
+let offsetY = 0;
+
+let currentColor = "#000000";
+let eraseSize = 1;
 
 const pixelMap = {};
 
-// 배경
+// 초기 배경
 ctx.fillStyle = "#ffffff";
 ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+// 색 설정
+function setColor(color) {
+    currentColor = color;
+    document.getElementById("currentColor").style.background = color;
+}
+setColor("#000000");
 
 // 모드
 function setDraw() { mode = "draw"; }
 function setErase() { mode = "erase"; }
+function setEraseSize(size) { eraseSize = size; }
 
-// 좌표 계산 (확대 대응)
+// 좌표 계산 (줌 + 이동 반영)
 function getPos(e) {
     const rect = canvas.getBoundingClientRect();
     return {
-        x: Math.floor((e.clientX - rect.left) / scale),
-        y: Math.floor((e.clientY - rect.top) / scale)
+        x: Math.floor((e.clientX - rect.left - offsetX) / scale),
+        y: Math.floor((e.clientY - rect.top - offsetY) / scale)
     };
 }
 
@@ -66,18 +123,22 @@ function drawPixel(x, y, color) {
     ctx.fillRect(x, y, 1, 1);
 }
 
-// 메인 로직
+// 메인 처리
 function handleDraw(e) {
     const {x, y} = getPos(e);
-    const key = x + "_" + y;
 
     if (mode === "draw") {
-        const color = colorPicker.value;
-        pixelMap[key] = color;
-        drawPixel(x, y, color);
+        const key = x + "_" + y;
+        pixelMap[key] = currentColor;
+        drawPixel(x, y, currentColor);
     } else {
-        delete pixelMap[key];
-        drawPixel(x, y, "#ffffff");
+        for (let i = 0; i < eraseSize; i++) {
+            for (let j = 0; j < eraseSize; j++) {
+                const key = (x+i) + "_" + (y+j);
+                delete pixelMap[key];
+                drawPixel(x+i, y+j, "#ffffff");
+            }
+        }
     }
 }
 
@@ -92,23 +153,27 @@ canvas.addEventListener("mousemove", (e) => {
 
 canvas.addEventListener("click", handleDraw);
 
-// 🔍 확대/축소 (휠)
+// 🔍 마우스 중심 확대
 canvas.addEventListener("wheel", function(e) {
     e.preventDefault();
 
-    if (e.deltaY < 0) {
-        scale *= 1.2;
-    } else {
-        scale /= 1.2;
-    }
+    const rect = canvas.getBoundingClientRect();
+    const mouseX = e.clientX - rect.left;
+    const mouseY = e.clientY - rect.top;
 
+    const zoom = (e.deltaY < 0) ? 1.2 : 0.8;
+
+    offsetX = mouseX - (mouseX - offsetX) * zoom;
+    offsetY = mouseY - (mouseY - offsetY) * zoom;
+
+    scale *= zoom;
     scale = Math.max(1, Math.min(scale, 20));
 
-    canvas.style.transform = `scale(${scale})`;
+    canvas.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
     canvas.style.transformOrigin = "top left";
 });
 
-// 💾 PNG 저장
+// 저장
 function saveImage() {
     const link = document.createElement("a");
     link.download = "pixel-art.png";
