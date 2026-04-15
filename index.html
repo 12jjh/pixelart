@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>1픽셀 그림판</title>
+<style>
+  body {
+    text-align: center;
+    font-family: sans-serif;
+  }
+  canvas {
+    border: 1px solid black;
+    image-rendering: pixelated;
+    cursor: crosshair;
+  }
+</style>
+</head>
+<body>
+
+<h2>1픽셀 그림판</h2>
+<input type="color" id="colorPicker" value="#000000">
+
+<br><br>
+
+<canvas id="canvas" width="300" height="300"></canvas>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+const colorPicker = document.getElementById("colorPicker");
+
+// 초기 배경 흰색
+ctx.fillStyle = "#ffffff";
+ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+canvas.addEventListener("click", function(e) {
+    const rect = canvas.getBoundingClientRect();
+
+    // 클릭 좌표 계산
+    const x = Math.floor(e.clientX - rect.left);
+    const y = Math.floor(e.clientY - rect.top);
+
+    // 현재 선택된 색
+    ctx.fillStyle = colorPicker.value;
+
+    // 정확히 1픽셀만 칠하기
+    ctx.fillRect(x, y, 1, 1);
+});
+</script>
+
+</body>
+</html>
